@@ -4,7 +4,6 @@ import java.util.UUID;
 
 public record ScanIdentifyResponseDto(
         UUID scanId,
-        String imageUrl,
         boolean matched,
         String landmarkName,
         String specificFeature,

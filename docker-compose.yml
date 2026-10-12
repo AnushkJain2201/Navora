@@ -14,7 +14,7 @@ services:
       retries: 10
 
   rustfs:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs@sha256:1803faef57627e2d9c2e7d89d655d712ddded5389040054987163043fecb6a3c
     command: ["/data"]
     environment:
       RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
@@ -47,7 +47,6 @@ services:
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS}
       AI_SERVICE_URL: http://ai-service:8000
       MINIO_ENDPOINT: http://rustfs:9000
-      MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL}
       MINIO_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
       MINIO_SECRET_KEY: ${RUSTFS_SECRET_KEY}
       MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME}

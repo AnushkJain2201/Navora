@@ -2,7 +2,6 @@ import { BASE_URL } from "./config";
 
 export interface ScanResult {
     scanId: string
-    imageUrl: string
     matched: boolean
     landmarkName: string | null
     specificFeature: string | null 
@@ -11,7 +10,6 @@ export interface ScanResult {
 
 export interface ScanSummary {
     id: string
-    imageUrl: string
     matched: boolean
     landmarkName: string | null
     specificFeature: string | null

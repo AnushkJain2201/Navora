@@ -5,11 +5,14 @@ import com.navora.backend.entity.Scan;
 import com.navora.backend.entity.User;
 import com.navora.backend.repository.ScanRepository;
 import com.navora.backend.repository.UserRepository;
+import io.minio.errors.ErrorResponseException;
 import org.springframework.stereotype.Service;
+
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -32,7 +35,7 @@ public class ScanService {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found"));
 
-        String imageUrl = imageStorageService.uploadImage(image);
+        String imageKey = imageStorageService.uploadImage(image);
 
         List<NearbyLandmarkDto> nearby = nearbyLandmarksService.findNearby(latitude, longitude, 5);
 
@@ -50,13 +53,12 @@ public class ScanService {
                 ? UUID.fromString(aiResult.landmarkId())
                 : null;
 
-        Scan scan = new Scan(user, imageUrl, matchedLandmarkId, aiResult.matched(), aiResult.landmarkName(), aiResult.specificFeature(), aiResult.generatedContext());
-
+        Scan scan = new Scan(user, imageKey, matchedLandmarkId, aiResult.matched(),
+                aiResult.landmarkName(), aiResult.specificFeature(), aiResult.generatedContext());
         scanRepository.save(scan);
 
         return new ScanIdentifyResponseDto(
                 scan.getId(),
-                imageUrl,
                 aiResult.matched(),
                 aiResult.landmarkName(),
                 aiResult.specificFeature(),
@@ -71,12 +73,31 @@ public class ScanService {
         return scanRepository.findByUserOrderByScannedAtDesc(user).stream()
                 .map(scan -> new ScanSummaryDto(
                         scan.getId(),
-                        scan.getImageUrl(),
                         scan.isMatched(),
                         scan.getLandmarkName(),
                         scan.getSpecificFeature(),
                         scan.getGeneratedContext(),
                         scan.getScannedAt()
                 )).toList();
+    }
+
+    public Optional<ImageStorageService.StoredImage> getScanImage(String userEmail, UUID scanId) throws Exception {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found"));
+
+        Optional<Scan> scan = scanRepository.findByIdAndUser(scanId, user);
+        if (scan.isEmpty() || scan.get().getImageKey() == null) {
+            return Optional.empty();
+        }
+
+        try {
+            return Optional.of(imageStorageService.downloadImage(scan.get().getImageKey()));
+        } catch (ErrorResponseException e) {
+            String code = e.errorResponse().code();
+            if ("NoSuchKey".equals(code) || "NoSuchObject".equals(code)) {
+                return Optional.empty();
+            }
+            throw e;
+        }
     }
 }
