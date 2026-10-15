@@ -24,6 +24,9 @@ export function Header() {
                          tracking-tight">
                             Chat
                         </Link>
+                        <Link to="/history" className="font-display text-lg font-sans tracking-tight">
+                            History
+                        </Link>
                         <Button variant="outline" size="sm" onClick={logout}>
                             Log out
                         </Button>

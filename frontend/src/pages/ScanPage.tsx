@@ -6,6 +6,7 @@ import { identifyScan, ScanResult } from "../api/scanApi"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Layout } from "../components/Layout"
+import { ScanImage } from "@/components/ScanImage"
 
 export default function ScanPage() {
   const { token } = useAuth()
@@ -87,6 +88,9 @@ export default function ScanPage() {
         {result && (
           <Card className="mt-6">
             <CardHeader>
+              {token && (
+                <ScanImage scanId={result.scanId} token={token} alt="Your scan" className="mb-4 h-48 w-full rounded-md object-cover" />
+              )}
               <CardTitle>
                 {result.matched ? (result.specificFeature ?? result.landmarkName) : "No confident match"}
               </CardTitle>

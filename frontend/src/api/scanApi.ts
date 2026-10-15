@@ -53,3 +53,14 @@ export async function getScanHistory(token: string): Promise<ScanSummary[]> {
 
     return response.json();
 }
+
+export async function fetchScanImage(scanId: string, token: string): Promise<Blob | null> {
+  const response = await fetch(`${BASE_URL}/api/scans/${scanId}/image`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error("Failed to load image")
+
+  return response.blob()
+}
