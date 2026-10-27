@@ -1,4 +1,4 @@
-import { BASE_URL } from "./config";
+import { request } from "./http"
 
 export interface ChatSessionSummary {
     id: string;
@@ -19,57 +19,23 @@ export interface AskResponse {
     sources: string[];
 }
 
-export const askQuestion = async(sessionId: string | null,
-    question: string,
-    token: string
-): Promise<AskResponse> => {
-    const response = await fetch(`${BASE_URL}/api/chat/ask`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
-        },
-        body: JSON.stringify({
-            sessionId,
-            question
-        })
-    })
-
-    if(!response.ok){
-        throw new Error("Failed to get response.");
-    }
-    
-    return response.json();
+export async function askQuestion(sessionId: string | null, question: string, token: string): Promise<AskResponse> {
+  const response = await request(
+    "/api/chat/ask",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId, question }),
+    },
+    token
+  )
+  return response.json()
 }
 
-export const getChatSessions = async(token: string): Promise<ChatSessionSummary[]> => {
-    const response = await fetch(`${BASE_URL}/api/chat/sessions`, {
-        method: "GET",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
-        }
-    })
-
-    if(!response.ok) {
-        throw new Error("Failed to load chat sessions.");
-    }
-
-    return response.json();
+export async function getChatSessions(token: string): Promise<ChatSessionSummary[]> {
+  return (await request("/api/chat/sessions", {}, token)).json()
 }
 
-export const getSessionMessages = async(sessionId: string, token: string): Promise<ChatMessage[]> => {
-    const response = await fetch(`${BASE_URL}/api/chat/sessions/${sessionId}/messages`, {
-        method: "GET",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
-        }
-    })
-
-    if(!response.ok) {
-        throw new Error("Failed to load chat messages.");
-    }
-
-    return response.json();
+export async function getSessionMessages(sessionId: string, token: string): Promise<ChatMessage[]> {
+  return (await request(`/api/chat/sessions/${sessionId}/messages`, {}, token)).json()
 }

@@ -7,10 +7,12 @@ import HomePage from "./pages/HomePage";
 import ScanPage from "./pages/ScanPage";
 import ChatPage from "./pages/ChatPage";
 import ScanHistoryPage from "./pages/ScanHistoryPage";
+import { Toaster } from "sonner"
 
 function App() {
   return (
     <BrowserRouter>
+    <Toaster richColors closeButton position="top-center" />
       <Routes>
         <Route
           path="/login"

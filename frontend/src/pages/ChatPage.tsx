@@ -10,6 +10,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Layout } from "../components/Layout";
+import { toast } from "sonner"
+import { errorMessage } from "../api/http"
 
 export default function ChatPage() {
   const { token } = useAuth();
@@ -19,7 +21,7 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  // const [error, setError] = useState("");
 
   //   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -44,26 +46,26 @@ export default function ChatPage() {
       const data = await getChatSessions(token);
       setSessions(data);
     } catch (err) {
-      setError("Could not load chat history");
+      // setError("Could not load chat history");
     }
   }
 
   async function openSession(sessionId: string) {
     if (!token) return;
     setActiveSessionId(sessionId);
-    setError("");
+    // setError("");
     try {
       const data = await getSessionMessages(sessionId, token);
       setMessages(data);
     } catch (err) {
-      setError("Could not load this conversation");
+      // setError("Could not load this conversation");
     }
   }
 
   function startNewChat() {
     setActiveSessionId(null);
     setMessages([]);
-    setError("");
+    // setError("");
   }
 
   async function handleSend() {
@@ -71,7 +73,7 @@ export default function ChatPage() {
 
     const question = input.trim();
     setInput("");
-    setError("");
+    // setError("");
 
     const optimisticUserMessage: ChatMessage = {
       id: crypto.randomUUID(),
@@ -98,7 +100,10 @@ export default function ChatPage() {
         await loadSessions();
       }
     } catch (err) {
-      setError("Something went wrong. Try again.");
+      // The backend rolled the failed exchange back, so undo it in the UI too
+      setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMessage.id))
+      setInput(question)
+      toast.error(errorMessage(err))
     } finally {
       setLoading(false);
     }
@@ -162,7 +167,7 @@ export default function ChatPage() {
             {/* <div ref={messagesEndRef} /> */}
           </div>
 
-          {error && <p className="mb-2 text-sm text-destructive">{error}</p>}
+          {/* {error && <p className="mb-2 text-sm text-destructive">{error}</p>} */}
 
           <div className="flex gap-2">
             <Input

@@ -1,44 +1,22 @@
-import { LoginCredentials, RegisterCredentials, User } from "@/types/auth";
-
-import { BASE_URL } from "./config";
+import { LoginCredentials, RegisterCredentials, User } from "@/types/auth"
+import { request } from "./http"
 
 interface AuthResponse {
-    token: string,
-    email: string,
-    name: string
+  token: string
+  email: string
+  name: string
 }
 
-const handleAuthResponse = async (response: Response): Promise<{ token: string, user: User }> => {
-    if (!response.ok) {
-        const errorBody = await response.json().catch(() => ({ error: "Request failed" }))
-        throw new Error(errorBody.error ?? `Request failed: ${response.status}`)
-    }
-
-    const data: AuthResponse = await response.json()
-    return {
-        token: data.token,
-        user: { email: data.email, name: data.name },
-    }
+async function postAuth(path: string, payload: unknown): Promise<{ token: string; user: User }> {
+  const response = await request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })
+  const data: AuthResponse = await response.json()
+  return { token: data.token, user: { email: data.email, name: data.name } }
 }
 
+export const login = (credentials: LoginCredentials) => postAuth("/api/auth/login", credentials)
 
-export const login = async (credentials: LoginCredentials) => {
-    const response = await fetch(`${BASE_URL}/api/auth/login`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(credentials)
-    });
-
-    return handleAuthResponse(response)
-}
-
-export async function register(credentials: RegisterCredentials) {
-    const response = await fetch(`${BASE_URL}/api/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(credentials),
-    })
-    return handleAuthResponse(response)
-}
+export const register = (credentials: RegisterCredentials) => postAuth("/api/auth/register", credentials)
