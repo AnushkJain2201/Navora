@@ -4,7 +4,6 @@ from app.retrieval import retrieve_relevant_landmarks
 from app.models import AskResponse
 from app.models import AskRequest
 from langchain_core.messages import HumanMessage
-from langchain_core.prompts import message
 from app.models import ScanIdentifyRequest
 from app.models import IdentifiedLandmark
 from app.models import GeneratedItinerary
@@ -23,7 +22,9 @@ intent_llm = init_chat_model(
     "gpt-4o-mini",
     model_provider="openai",
     api_key=os.getenv("OPENAI_API_KEY"),
-    temperature=0
+    temperature=0,
+    timeout=15,
+    max_retries=1,
 )
 
 structured_intent_llm = intent_llm.with_structured_output(ParsedIntent)
@@ -80,6 +81,8 @@ itinerary_llm = init_chat_model(
     model_provider="openai",
     api_key=os.getenv("OPENAI_API_KEY"),
     temperature=0.7,
+    timeout=60,
+    max_retries=0,
 )
 
 structured_itinerary_llm = itinerary_llm.with_structured_output(GeneratedItinerary)
@@ -133,6 +136,8 @@ vision_llm = init_chat_model(
     model_provider="openai",
     api_key=os.getenv("OPENAI_API_KEY"),
     temperature=0.5,
+    timeout=30,
+    max_retries=1,
 )
 
 structured_vision_llm = vision_llm.with_structured_output(IdentifiedLandmark)
@@ -164,7 +169,7 @@ def identify_landmark(request: ScanIdentifyRequest) -> IdentifiedLandmark:
         {
             "type": "image_url",
             "image_url": {
-                "url": f"data:image/jpg;base64,{request.image_base64}",
+                "url": f"data:image/jpeg;base64,{request.image_base64}",
             }
         }
     ])
@@ -178,6 +183,8 @@ rag_llm = init_chat_model(
     model_provider="openai",
     api_key=os.getenv("OPENAI_API_KEY"),
     temperature=0.5,
+    timeout=25,
+    max_retries=1,
 )
 
 def build_context_block(landmarks: list[dict])-> str:
@@ -189,8 +196,14 @@ def build_context_block(landmarks: list[dict])-> str:
         entries.append(f"- {l['name']} ({l['category']}, {l['country']}): {l['description']}")
     return "\n".join(entries)
 
+import time, logging
+logger = logging.getLogger("uvicorn.error")
+
 def answer_question(request: AskRequest) -> AskResponse:
+    t0 = time.perf_counter()
     retrieved = retrieve_relevant_landmarks(request.question, top_k=5)
+    t1 = time.perf_counter()
+
     context_block = build_context_block(retrieved)
     
     system_prompt = (
@@ -225,6 +238,9 @@ def answer_question(request: AskRequest) -> AskResponse:
     messages.append(HumanMessage(content=request.question))
 
     result = rag_llm.invoke(messages)
+    t2 = time.perf_counter()
+    logger.info("ask timings: retrieval=%.1fs generation=%.1fs", t1 - t0, t2 - t1)
+    
     sources = [l["name"] for l in retrieved]
 
     return AskResponse(answer=result.content, sources=sources)
