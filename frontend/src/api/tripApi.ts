@@ -1,4 +1,4 @@
-import { BASE_URL } from "./config";
+import { request } from "./http";
 
 export interface TripPlanResponse {
     tripId: string | null
@@ -26,19 +26,14 @@ export interface ItineraryStop {
 }
 
 export async function planTrip(query: string, token: string): Promise<TripPlanResponse> {
-    const response = await fetch(`${BASE_URL}/api/trips/plan`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`,
+    const response = await request(
+        "/api/trips/plan",
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query }),
         },
-        body: JSON.stringify({ query }),
-    });
-
-    if (!response.ok) {
-        const errorBody = await response.json().catch(() => ({ error: "Request failed" }))
-        throw new Error(errorBody.error ?? `Request failed: ${response.status}`)
-    }
-
+        token
+    );
     return response.json();
 }

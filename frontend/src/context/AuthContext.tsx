@@ -1,7 +1,8 @@
 import { AuthState, LoginCredentials, RegisterCredentials } from "@/types/auth";
-import { createContext, ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { login as loginApi, register as registerApi } from "../api/authApi"
-
+import { setUnauthorizedHandler } from "../api/http"
 
 interface AuthContextValue extends AuthState {
     login: (credentials: LoginCredentials) => Promise<void>,
@@ -14,21 +15,55 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 const TOKEN_KEY = "navora_token"
 const USER_KEY = "navora_user"
 
+function isTokenExpired(token: string): boolean {
+    try {
+        const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))
+        return typeof payload.exp === "number" && payload.exp * 1000 <= Date.now()
+    } catch {
+        return true
+    }
+}
+
 export const AuthProvider = ({children}: {children: ReactNode}) => {
     const [token, setToken] = useState<string | null>(null);
     const [user, setUser] = useState<AuthState["user"]>(null)
+
+    const logout = useCallback(() => {
+        setToken(null);
+        setUser(null);
+        localStorage.removeItem(TOKEN_KEY)
+        localStorage.removeItem(USER_KEY)
+    }, [])
 
     useEffect(() => {
         const savedToken = localStorage.getItem(TOKEN_KEY);
         const savedUser = localStorage.getItem(USER_KEY);
 
-        if(savedToken && savedUser) {
-            setToken(savedToken);
-            setUser(JSON.parse(savedUser));
+        if (savedToken && savedUser) {
+            if (isTokenExpired(savedToken)) {
+                localStorage.removeItem(TOKEN_KEY)
+                localStorage.removeItem(USER_KEY)
+                toast.info("Your session expired. Please log in again.", { id: "session-expired" })
+                return
+            }
+            try {
+                setToken(savedToken);
+                setUser(JSON.parse(savedUser));
+            } catch {
+                logout()
+            }
         }
-    }, [])
+    }, [logout])
 
-    const login = async(credentials: LoginCredentials) => {
+    useEffect(() => {
+        setUnauthorizedHandler(() => {
+            logout()
+            toast.info("Your session expired. Please log in again.", { id: "session-expired" })
+        })
+        return () => setUnauthorizedHandler(null)
+    }, [logout])
+
+    const login = async (credentials: LoginCredentials) => {
         const response = await loginApi(credentials);
         setToken(response.token)
         setUser(response.user)
@@ -36,19 +71,12 @@ export const AuthProvider = ({children}: {children: ReactNode}) => {
         localStorage.setItem(USER_KEY, JSON.stringify(response.user))
     }
 
-    const register = async(credntials: RegisterCredentials) => {
-        const response = await registerApi(credntials);
+    const register = async (credentials: RegisterCredentials) => {
+        const response = await registerApi(credentials);
         setToken(response.token)
         setUser(response.user)
         localStorage.setItem(TOKEN_KEY, response.token)
         localStorage.setItem(USER_KEY, JSON.stringify(response.user))
-    }
-
-    const logout = () => {
-        setToken(null);
-        setUser(null);
-        localStorage.removeItem(TOKEN_KEY)
-        localStorage.removeItem(USER_KEY)
     }
 
     const value: AuthContextValue = {

@@ -10,8 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Layout } from "../components/Layout";
-import { toast } from "sonner"
-import { errorMessage } from "../api/http"
+import { notifyError } from "../api/http"
 
 export default function ChatPage() {
   const { token } = useAuth();
@@ -103,7 +102,7 @@ export default function ChatPage() {
       // The backend rolled the failed exchange back, so undo it in the UI too
       setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMessage.id))
       setInput(question)
-      toast.error(errorMessage(err))
+      notifyError(err)
     } finally {
       setLoading(false);
     }
