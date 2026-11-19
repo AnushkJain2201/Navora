@@ -13,13 +13,25 @@ class TripResponse(BaseModel):
 # ParsedIntent — this is a structured output model, used only inside parse_intent to force the LLM's response into a clean shape. It's narrower than the state — just the fields that one specific LLM call needs to produce.
 class ParsedIntent(BaseModel):
     destination: Optional[str] = Field(
-        default=None, description="The country or city, user wants to visit."
+        default=None, description="The city, region or country the user wants to visit."
+    )
+    country: Optional[str] = Field(
+        default=None,
+        description="The country that the destination is in, for example 'India' or 'Egypt'. "
+                    "If the trip covers several countries, list them separated by commas. "
+                    "Leave empty only if you truly cannot tell."
     )
     duration_days: Optional[int] = Field(
         default=None, description="Number of days for the trip."
     )
     budget: Optional[float] = Field(
-        default=None, description="Total trip budget in the currency mentioned, as a plain number."
+        default=None, description="Total trip budget as a plain number."
+    )
+    currency: Optional[str] = Field(
+        default=None,
+        description="ISO 4217 code of the budget currency, for example INR, USD or EGP. "
+                    "Infer it from words or symbols such as 'rupees' or '₹'. "
+                    "Leave empty if the user gave no currency."
     )
 
 # Models for the Generate Itinerary Node
@@ -28,10 +40,19 @@ class ItineraryStop(BaseModel):
     description: str = Field(description="A short 1-2 sentence historical or cultural note about this stop")
     estimated_duration_hours: float = Field(description="Roughly how many hours to spend here")
 
+class DayCosts(BaseModel):
+    accommodation: float = Field(
+        description="Cost of the night's stay that follows this day. Use 0 on the final day if the traveler departs."
+    )
+    food: float = Field(description="Cost of meals and drinks for this day.")
+    local_transport: float = Field(description="Cost of getting between this day's stops and to the next place.")
+    entry_fees: float = Field(description="Total entry and ticket fees for this day's stops.")
+
 class ItineraryDay(BaseModel):
     day_number: int = Field(description="Which day of the trip this is, starting from 1")
     theme: str = Field(description="A short theme or focus for the day, e.g. 'Ancient temples' or 'Old city exploration'")
     stops: List[ItineraryStop] = Field(description="Ordered list of places to visit this day")
+    costs: DayCosts = Field(description="Estimated costs for this day for one traveler")
 
 class GeneratedItinerary(BaseModel):
     days: List[ItineraryDay] = Field(description="The full day-by-day plan")
@@ -44,6 +65,7 @@ class TripPlanResponse(BaseModel):
     budget: Optional[float] = None
     itinerary: Optional[List[Dict]] = None
     clarification_message: Optional[str] = None    
+    budget_summary: Optional[Dict] = None
 
 ## Models for the response of scanned pictures
 class LandmarkCandidate(BaseModel):

@@ -7,6 +7,9 @@ from typing import Dict
 class TripState(TypedDict):
     query: str
     destination: Optional[str]
+    country: Optional[str]
+    currency: Optional[str]
+    budget_summary: Optional[Dict]
     duration_days: Optional[int]
     budget: Optional[float]
     itinerary: Optional[List[Dict]]

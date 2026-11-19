@@ -1,3 +1,4 @@
+from typing import Optional
 from langchain_core.messages import AIMessage
 from langchain_core.messages import SystemMessage
 from app.retrieval import retrieve_relevant_landmarks
@@ -31,22 +32,26 @@ structured_intent_llm = intent_llm.with_structured_output(ParsedIntent)
 
 intent_prompt = ChatPromptTemplate.from_messages([
     ("system",
-     "You are a travel planning assistant. Extract the destination, "
-     "trip duration in days, and total budget as a plain number from the "
-     "user's request. If any of these are not clearly stated, leave that "
-     "field empty rather than guessing."),
+     "You are a travel planning assistant. Extract the destination, the country it is in, "
+     "the trip duration in days, the total budget as a plain number, and the budget's currency "
+     "from the user's request. If any of these are not clearly stated, leave that "
+     "field empty rather than guessing. The country may be inferred from the destination."),
     ("user", "{query}"),
 ])
 
 intent_chain = intent_prompt | structured_intent_llm
 
-def parse_intent(state: TripState)-> dict:
+def parse_intent(state: TripState) -> dict:
     result: ParsedIntent = intent_chain.invoke({"query": state["query"]})
     return {
         "destination": result.destination,
+        "country": result.country,
         "duration_days": result.duration_days,
-        "budget": result.budget
+        "budget": result.budget,
+        "currency": result.currency,
     }
+
+
 
 ## Clarification Asking Node
 
@@ -70,7 +75,37 @@ def ask_clarification(state: TripState) -> dict:
     return {"clarification_message": message}
 
 ## Routing Function
+ALLOWED_COUNTRIES = {"india", "egypt"}
+COUNTRY_ALIASES = {
+    "republic of india": "india",
+    "bharat": "india",
+    "arab republic of egypt": "egypt",
+}
+
+def is_in_scope(country: Optional[str]) -> bool:
+    if not country:
+        return False
+    parts = [p.strip().lower() for p in country.split(",") if p.strip()]
+    parts = [COUNTRY_ALIASES.get(p, p) for p in parts]
+    return bool(parts) and all(p in ALLOWED_COUNTRIES for p in parts)
+
+def reject_out_of_scope(state: TripState) -> dict:
+    destination = state.get("destination") or "that destination"
+    country = state.get("country")
+    examples = "Jaipur, Varanasi, Cairo or Luxor"
+
+    if country:
+        place = destination if destination.lower() == country.lower() else f"{destination} ({country})"
+        message = (f"Navora plans trips in India and Egypt only, so I can't plan a trip to {place}. "
+                   f"Try a destination such as {examples}.")
+    else:
+        message = (f"I couldn't tell which country {destination} is in. Navora plans trips in "
+                   f"India and Egypt only. Could you name a destination there, such as {examples}?")
+    return {"clarification_message": message}
+
 def route_after_intent(state: TripState) -> str:
+    if state.get("destination") and not is_in_scope(state.get("country")):
+        return "reject_out_of_scope"
     if state.get("destination") and state.get("duration_days") and state.get("budget"):
         return "generate_itinerary"
     return "ask_clarification"
@@ -91,35 +126,64 @@ itinerary_prompt = ChatPromptTemplate.from_messages([
     ("system",
      "You are an expert travel planner specializing in historical and cultural tourism. "
      "Create a day-by-day itinerary based on the given destination, duration, and budget. "
-     "Focus on historically significant sites. Keep the plan realistic — "
-     "don't overpack a single day with more than 3-4 major stops. "
+     "Focus on historically significant sites. Keep the plan realistic. "
+     "Do not overpack a single day with more than 3-4 major stops. "
      "IMPORTANT: You must generate exactly {duration_days} day entries in the 'days' list, "
-     "numbered sequentially from 1 to {duration_days}. Do not stop early — "
-     "every single day of the trip must have its own entry."),
+     "numbered sequentially from 1 to {duration_days}. Do not stop early. "
+     "Every single day of the trip must have its own entry.\n\n"
+     "Also estimate realistic costs for ONE traveler for each day, in {currency}: "
+     "accommodation, food, local transport, and entry fees. Choose options that fit the "
+     "budget where that is realistic (for example hostels, local transport and street food "
+     "when the budget is tight). If the budget is too small for this trip to be realistic, "
+     "do NOT shrink the estimates to make it fit. Give honest figures. "
+     "In budget_note, explain in one or two sentences how the plan was matched to the budget."),
     ("user",
      "Destination: {destination}\n"
      "Duration: {duration_days} days\n"
-     "Budget: {budget}\n"
+     "Budget: {budget} {currency}\n"
      "Plan a historically-focused itinerary covering all {duration_days} days."),
 ])
 
 itinerary_chain = itinerary_prompt | structured_itinerary_llm
 
+BUDGET_TOLERANCE = 1.05  # estimates are rough, so allow 5% slack before warning
+
+def summarize_budget(result: GeneratedItinerary, budget: float, currency: str, assumed: bool) -> dict:
+    totals = {"accommodation": 0.0, "food": 0.0, "local_transport": 0.0, "entry_fees": 0.0}
+    for day in result.days:
+        for key in totals:
+            totals[key] += max(0.0, getattr(day.costs, key))
+
+    estimated_total = sum(totals.values())
+    within_budget = estimated_total <= budget * BUDGET_TOLERANCE
+
+    return {
+        "currency": currency,
+        "currency_assumed": assumed,
+        "breakdown": {k: round(v, 2) for k, v in totals.items()},
+        "estimated_total": round(estimated_total, 2),
+        "budget": budget,
+        "within_budget": within_budget,
+        "shortfall": 0 if within_budget else round(estimated_total - budget, 2),
+        "note": result.budget_note,
+    }
+
 def generate_itinerary(state: TripState) -> dict:
     expected_days = state["duration_days"]
+    currency = state.get("currency") or "INR"
+    currency_assumed = not state.get("currency")
 
-    result: GeneratedItinerary = itinerary_chain.invoke({
+    inputs = {
         "destination": state["destination"],
         "duration_days": expected_days,
         "budget": state["budget"],
-    })
+        "currency": currency,
+    }
+
+    result: GeneratedItinerary = itinerary_chain.invoke(inputs)
 
     if len(result.days) != expected_days:
-        result = itinerary_chain.invoke({
-            "destination": state["destination"],
-            "duration_days": expected_days,
-            "budget": state["budget"],
-        })
+        result = itinerary_chain.invoke(inputs)
 
     if len(result.days) != expected_days:
         raise ValueError(
@@ -127,9 +191,11 @@ def generate_itinerary(state: TripState) -> dict:
             f"after retry (got {len(result.days)})"
         )
 
-    itinerary_as_dicts = [day.model_dump() for day in result.days]
-    return {"itinerary": itinerary_as_dicts}
-
+    return {
+        "itinerary": [day.model_dump() for day in result.days],
+        "budget_summary": summarize_budget(result, state["budget"], currency, currency_assumed),
+    }
+    
 # Vision LLM nodes
 vision_llm = init_chat_model(
     "gpt-4o-mini",
