@@ -33,9 +33,10 @@ structured_intent_llm = intent_llm.with_structured_output(ParsedIntent)
 intent_prompt = ChatPromptTemplate.from_messages([
     ("system",
      "You are a travel planning assistant. Extract the destination, the country it is in, "
-     "the trip duration in days, the total budget as a plain number, and the budget's currency "
-     "from the user's request. If any of these are not clearly stated, leave that "
-     "field empty rather than guessing. The country may be inferred from the destination."),
+     "the trip duration in days, the budget amount, whether that budget is per person, "
+     "the budget's currency, and the number of travelers from the user's request. "
+     "If any of these are not clearly stated, leave that field empty rather than guessing. "
+     "The country may be inferred from the destination."),
     ("user", "{query}"),
 ])
 
@@ -43,12 +44,22 @@ intent_chain = intent_prompt | structured_intent_llm
 
 def parse_intent(state: TripState) -> dict:
     result: ParsedIntent = intent_chain.invoke({"query": state["query"]})
+
+    travelers_stated = result.travelers is not None and result.travelers >= 1
+    travelers = result.travelers if travelers_stated else 1
+
+    budget = result.budget
+    if budget and result.budget_is_per_person:
+        budget = budget * travelers   # stored budget is always the group total
+
     return {
         "destination": result.destination,
         "country": result.country,
         "duration_days": result.duration_days,
-        "budget": result.budget,
+        "budget": budget,
         "currency": result.currency,
+        "travelers": travelers,
+        "travelers_assumed": not travelers_stated,
     }
 
 
@@ -131,16 +142,20 @@ itinerary_prompt = ChatPromptTemplate.from_messages([
      "IMPORTANT: You must generate exactly {duration_days} day entries in the 'days' list, "
      "numbered sequentially from 1 to {duration_days}. Do not stop early. "
      "Every single day of the trip must have its own entry.\n\n"
-     "Also estimate realistic costs for ONE traveler for each day, in {currency}: "
-     "accommodation, food, local transport, and entry fees. Choose options that fit the "
-     "budget where that is realistic (for example hostels, local transport and street food "
-     "when the budget is tight). If the budget is too small for this trip to be realistic, "
-     "do NOT shrink the estimates to make it fit. Give honest figures. "
-     "In budget_note, explain in one or two sentences how the plan was matched to the budget."),
+     "Also estimate realistic costs for each day, in {currency}, for the WHOLE GROUP of "
+     "{travelers} traveler(s) combined: accommodation, food, local transport, and entry fees. "
+     "For accommodation, assume travelers share rooms two per room, unless the group is one person. "
+     "Food and entry fees scale with the number of people. Local transport can be shared "
+     "(for example one taxi for the group). Choose options that fit the budget where that is "
+     "realistic (hostels, local transport and street food when the budget is tight). "
+     "If the budget is too small for this trip to be realistic, do NOT shrink the estimates to "
+     "make it fit. Give honest figures. In budget_note, explain in one or two sentences how the "
+     "plan was matched to the budget."),
     ("user",
      "Destination: {destination}\n"
      "Duration: {duration_days} days\n"
-     "Budget: {budget} {currency}\n"
+     "Travelers: {travelers}\n"
+     "Total budget for the whole group: {budget} {currency}\n"
      "Plan a historically-focused itinerary covering all {duration_days} days."),
 ])
 
@@ -148,7 +163,8 @@ itinerary_chain = itinerary_prompt | structured_itinerary_llm
 
 BUDGET_TOLERANCE = 1.05  # estimates are rough, so allow 5% slack before warning
 
-def summarize_budget(result: GeneratedItinerary, budget: float, currency: str, assumed: bool) -> dict:
+def summarize_budget(result: GeneratedItinerary, budget: float, currency: str,
+                     currency_assumed: bool, travelers: int, travelers_assumed: bool) -> dict:
     totals = {"accommodation": 0.0, "food": 0.0, "local_transport": 0.0, "entry_fees": 0.0}
     for day in result.days:
         for key in totals:
@@ -159,10 +175,14 @@ def summarize_budget(result: GeneratedItinerary, budget: float, currency: str, a
 
     return {
         "currency": currency,
-        "currency_assumed": assumed,
+        "currency_assumed": currency_assumed,
+        "travelers": travelers,
+        "travelers_assumed": travelers_assumed,
         "breakdown": {k: round(v, 2) for k, v in totals.items()},
         "estimated_total": round(estimated_total, 2),
+        "per_person_total": round(estimated_total / travelers, 2),
         "budget": budget,
+        "budget_per_person": round(budget / travelers, 2),
         "within_budget": within_budget,
         "shortfall": 0 if within_budget else round(estimated_total - budget, 2),
         "note": result.budget_note,
@@ -172,12 +192,15 @@ def generate_itinerary(state: TripState) -> dict:
     expected_days = state["duration_days"]
     currency = state.get("currency") or "INR"
     currency_assumed = not state.get("currency")
+    travelers = max(1, state.get("travelers") or 1)
+    travelers_assumed = bool(state.get("travelers_assumed", True))
 
     inputs = {
         "destination": state["destination"],
         "duration_days": expected_days,
         "budget": state["budget"],
         "currency": currency,
+        "travelers": travelers,
     }
 
     result: GeneratedItinerary = itinerary_chain.invoke(inputs)
@@ -193,9 +216,11 @@ def generate_itinerary(state: TripState) -> dict:
 
     return {
         "itinerary": [day.model_dump() for day in result.days],
-        "budget_summary": summarize_budget(result, state["budget"], currency, currency_assumed),
+        "budget_summary": summarize_budget(
+            result, state["budget"], currency, currency_assumed, travelers, travelers_assumed
+        ),
     }
-    
+
 # Vision LLM nodes
 vision_llm = init_chat_model(
     "gpt-4o-mini",

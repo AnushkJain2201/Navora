@@ -25,13 +25,24 @@ class ParsedIntent(BaseModel):
         default=None, description="Number of days for the trip."
     )
     budget: Optional[float] = Field(
-        default=None, description="Total trip budget as a plain number."
+        default=None, description="The budget amount exactly as the user stated it, as a plain number."
+    )
+    budget_is_per_person: Optional[bool] = Field(
+        default=None,
+        description="True only if the user explicitly says the budget is per person, each, or per head. "
+                    "Leave empty if the budget is a total or if they did not say."
     )
     currency: Optional[str] = Field(
         default=None,
         description="ISO 4217 code of the budget currency, for example INR, USD or EGP. "
                     "Infer it from words or symbols such as 'rupees' or '₹'. "
                     "Leave empty if the user gave no currency."
+    )
+    travelers: Optional[int] = Field(
+        default=None,
+        description="Number of people travelling, counting the user. 'solo' or 'alone' means 1, "
+                    "'me and my wife' means 2, 'a family of four' means 4. "
+                    "Leave empty if the user did not say."
     )
 
 # Models for the Generate Itinerary Node

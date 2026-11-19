@@ -14,3 +14,5 @@ class TripState(TypedDict):
     budget: Optional[float]
     itinerary: Optional[List[Dict]]
     clarification_message: Optional[str]
+    travelers: Optional[int]
+    travelers_assumed: Optional[bool]
