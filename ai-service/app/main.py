@@ -39,6 +39,7 @@ def generate_trip(request: TripRequest):
         budget=final_state.get("budget"),
         itinerary=final_state.get("itinerary"),
         clarification_message=final_state.get("clarification_message"),
+        budget_summary=final_state.get("budget_summary"),
     )
 
 @app.post("/identify", response_model=IdentifiedLandmark)

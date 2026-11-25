@@ -33,6 +33,21 @@ public class Trip {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    @Column(nullable = false, length = 3)
+    private String currency = "INR";
+
+    @Column(nullable = false)
+    private Integer travelers = 1;
+
+    @Column(name = "estimated_total")
+    private BigDecimal estimatedTotal;
+
+    @Column(name = "within_budget")
+    private Boolean withinBudget;
+
+    @Column(name = "budget_note", columnDefinition = "TEXT")
+    private String budgetNote;
+
     @OneToMany(mappedBy = "trip", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("dayNumber ASC")
     private List<ItineraryDay> itineraryDays = new ArrayList<>();
@@ -100,5 +115,45 @@ public class Trip {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public void setCurrency(String currency) {
+        this.currency = currency;
+    }
+
+    public Integer getTravelers() {
+        return travelers;
+    }
+
+    public void setTravelers(Integer travelers) {
+        this.travelers = travelers;
+    }
+
+    public BigDecimal getEstimatedTotal() {
+        return estimatedTotal;
+    }
+
+    public void setEstimatedTotal(BigDecimal estimatedTotal) {
+        this.estimatedTotal = estimatedTotal;
+    }
+
+    public Boolean getWithinBudget() {
+        return withinBudget;
+    }
+
+    public void setWithinBudget(Boolean withinBudget) {
+        this.withinBudget = withinBudget;
+    }
+
+    public String getBudgetNote() {
+        return budgetNote;
+    }
+
+    public void setBudgetNote(String budgetNote) {
+        this.budgetNote = budgetNote;
     }
 }

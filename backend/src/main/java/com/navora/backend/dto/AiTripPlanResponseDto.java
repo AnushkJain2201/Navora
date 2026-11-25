@@ -9,5 +9,6 @@ public record AiTripPlanResponseDto(
         @JsonProperty("duration_days") Integer durationDays,
         Double budget,
         List<AiItineraryDayDto> itinerary,
-        @JsonProperty("clarification_message") String clarificationMessage
+        @JsonProperty("clarification_message") String clarificationMessage,
+        @JsonProperty("budget_summary") AiBudgetSummaryDto budgetSummary
 ) {}

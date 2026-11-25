@@ -48,6 +48,9 @@ def parse_intent(state: TripState) -> dict:
     travelers_stated = result.travelers is not None and result.travelers >= 1
     travelers = result.travelers if travelers_stated else 1
 
+    raw_currency = (result.currency or "").strip().upper()
+    currency = raw_currency if len(raw_currency) == 3 and raw_currency.isalpha() else None
+
     budget = result.budget
     if budget and result.budget_is_per_person:
         budget = budget * travelers   # stored budget is always the group total
@@ -57,7 +60,7 @@ def parse_intent(state: TripState) -> dict:
         "country": result.country,
         "duration_days": result.duration_days,
         "budget": budget,
-        "currency": result.currency,
+        "currency": currency,
         "travelers": travelers,
         "travelers_assumed": not travelers_stated,
     }
@@ -127,7 +130,7 @@ itinerary_llm = init_chat_model(
     model_provider="openai",
     api_key=os.getenv("OPENAI_API_KEY"),
     temperature=0.7,
-    timeout=60,
+    timeout=90,
     max_retries=0,
 )
 
