@@ -7,12 +7,14 @@ import HomePage from "./pages/HomePage";
 import ScanPage from "./pages/ScanPage";
 import ChatPage from "./pages/ChatPage";
 import ScanHistoryPage from "./pages/ScanHistoryPage";
-import { Toaster } from "sonner"
+import { Toaster } from "sonner";
+import TripsPage from "./pages/TripsPage";
+import TripDetailPage from "./pages/TripDetailPage";
 
 function App() {
   return (
     <BrowserRouter>
-    <Toaster richColors closeButton position="top-center" />
+      <Toaster richColors closeButton position="top-center" />
       <Routes>
         <Route
           path="/login"
@@ -59,6 +61,22 @@ function App() {
           element={
             <ProtectedRoute>
               <ScanHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/trips"
+          element={
+            <ProtectedRoute>
+              <TripsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/trips/:tripId"
+          element={
+            <ProtectedRoute>
+              <TripDetailPage />
             </ProtectedRoute>
           }
         />

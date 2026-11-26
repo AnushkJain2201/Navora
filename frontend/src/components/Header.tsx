@@ -27,6 +27,9 @@ export function Header() {
                         <Link to="/history" className="font-display text-lg font-sans tracking-tight">
                             History
                         </Link>
+                        <Link to="/trips" className="font-display text-lg font-sans tracking-tight">
+                            Trips
+                        </Link>
                         <Button variant="outline" size="sm" onClick={logout}>
                             Log out
                         </Button>

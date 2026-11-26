@@ -50,6 +50,18 @@ export interface ItineraryStop {
     longitude: number | null
 }
 
+export interface TripSummary {
+    id: string
+    country: string
+    durationDays: number
+    budget: number
+    currency: string
+    travelers: number
+    estimatedTotal: number | null
+    withinBudget: boolean | null
+    createdAt: string
+}
+
 export async function planTrip(query: string, token: string): Promise<TripPlanResponse> {
     const response = await request(
         "/api/trips/plan",
@@ -61,4 +73,16 @@ export async function planTrip(query: string, token: string): Promise<TripPlanRe
         token
     );
     return response.json();
+}
+
+export async function getTrips(token: string): Promise<TripSummary[]> {
+    return (await request("/api/trips", {}, token)).json()
+}
+
+export async function getTrip(tripId: string, token: string): Promise<TripPlanResponse> {
+    return (await request(`/api/trips/${tripId}`, {}, token)).json()
+}
+
+export async function deleteTrip(tripId: string, token: string): Promise<void> {
+    await request(`/api/trips/${tripId}`, { method: "DELETE" }, token)
 }

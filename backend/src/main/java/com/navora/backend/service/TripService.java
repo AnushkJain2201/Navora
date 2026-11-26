@@ -8,13 +8,11 @@ import com.navora.backend.entity.User;
 import com.navora.backend.repository.TripRepository;
 import com.navora.backend.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 public class TripService {
@@ -211,12 +209,69 @@ public class TripService {
         return stop;
     }
 
+    @Transactional(readOnly = true)
     public List<TripSummaryDto> getTripsForUser(String userEmail) {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException("Authenticated use not found."));
 
-        return tripRepository.findByUser(user).stream()
-                .map(trip -> new TripSummaryDto(trip.getId(), trip.getCountry(), trip.getDurationDays(), trip.getBudget(), trip.getCreatedAt()))
+        return tripRepository.findByUserOrderByCreatedAtDesc(user).stream()
+                .map(trip -> new TripSummaryDto(
+                        trip.getId(), trip.getCountry(), trip.getDurationDays(), trip.getBudget(),
+                        trip.getCurrency(), trip.getTravelers(), trip.getEstimatedTotal(),
+                        trip.getWithinBudget(), trip.getCreatedAt()))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<TripPlanResultDto> getTrip(String userEmail, UUID tripId) {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found."));
+
+        return tripRepository.findByIdAndUser(tripId, user)
+                .map(trip -> toResultDto(trip, savedBudgetSummary(trip)));
+    }
+
+    @Transactional
+    public boolean deleteTrip(String userEmail, UUID tripId) {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found."));
+
+        Optional<Trip> trip = tripRepository.findByIdAndUser(tripId, user);
+        trip.ifPresent(tripRepository::delete);
+        return trip.isPresent();
+    }
+
+    private BudgetSummaryDto savedBudgetSummary(Trip trip) {
+        if (trip.getEstimatedTotal() == null) {
+            return null; // planned before cost estimates existed
+        }
+
+        BigDecimal stay = BigDecimal.ZERO, food = BigDecimal.ZERO,
+                transport = BigDecimal.ZERO, entry = BigDecimal.ZERO;
+        for (ItineraryDay day : trip.getItineraryDays()) {
+            stay = stay.add(nz(day.getCostAccommodation()));
+            food = food.add(nz(day.getCostFood()));
+            transport = transport.add(nz(day.getCostLocalTransport()));
+            entry = entry.add(nz(day.getCostEntryFees()));
+        }
+
+        int travelers = trip.getTravelers() != null && trip.getTravelers() > 0 ? trip.getTravelers() : 1;
+        BigDecimal total = trip.getEstimatedTotal();
+        BigDecimal budget = trip.getBudget();
+        boolean within = !Boolean.FALSE.equals(trip.getWithinBudget());
+        BigDecimal shortfall = within ? BigDecimal.ZERO : total.subtract(budget).max(BigDecimal.ZERO);
+
+        return new BudgetSummaryDto(
+                trip.getCurrency(), false, travelers, false,
+                new CostsDto(stay, food, transport, entry),
+                total,
+                total.divide(BigDecimal.valueOf(travelers), 2, RoundingMode.HALF_UP),
+                budget,
+                budget.divide(BigDecimal.valueOf(travelers), 2, RoundingMode.HALF_UP),
+                within, shortfall, trip.getBudgetNote());
+    }
+
+    private static BigDecimal nz(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 }
