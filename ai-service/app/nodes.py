@@ -318,7 +318,11 @@ def answer_question(request: AskRequest) -> AskResponse:
         "4. If the question is unrelated to Indian or Egyptian history entirely "
         "(e.g. general trivia, other countries, unrelated topics), politely decline and "
         "redirect the user back to what you can help with."
-        "\n\n Strictly following the above guidelines, make the answer to the user's question engaging and prompt the user with follow up questions to keep the conversation going."
+        "\n\nFormat your answer in Markdown. Start with a direct one or two sentence answer, "
+        "then add short paragraphs or bullet points where they help. Use **bold** for the names of "
+        "landmarks, rulers and key terms. Avoid long walls of text, and use headings only for "
+        "longer answers. Strictly following the guidelines above, make the answer engaging, and "
+        "end with one short follow-up question to keep the conversation going."
     )
     
     messages = [SystemMessage(content=system_prompt)]

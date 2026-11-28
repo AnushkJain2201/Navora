@@ -7,8 +7,10 @@ import com.navora.backend.entity.User;
 import com.navora.backend.repository.ChatMessageRepository;
 import com.navora.backend.repository.ChatSessionRepository;
 import com.navora.backend.repository.UserRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -111,6 +113,39 @@ public class ChatService {
         return chatMessageRepository.findBySessionOrderByCreatedAtAsc(session).stream()
                 .map(m -> new ChatMessageDto(m.getId(), m.getRole(), m.getContent(), m.getCreatedAt()))
                 .toList();
+    }
+
+    private static final int RENAME_MAX_LENGTH = 100;
+
+    private ChatSession findOwnedSession(String userEmail, UUID sessionId) {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found"));
+
+        return chatSessionRepository.findById(sessionId)
+                .filter(s -> s.getUser().getId().equals(user.getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found."));
+    }
+
+    @Transactional
+    public ChatSessionSummaryDto renameSession(String userEmail, UUID sessionId, String newTitle) {
+        ChatSession session = findOwnedSession(userEmail, sessionId);
+
+        String title = newTitle == null ? "" : newTitle.trim().replaceAll("\\s+", " ");
+        if (title.isEmpty()) {
+            throw new IllegalArgumentException("Please enter a name for the conversation.");
+        }
+        if (title.length() > RENAME_MAX_LENGTH) {
+            title = title.substring(0, RENAME_MAX_LENGTH).trim();
+        }
+
+        session.setTitle(title);
+        chatSessionRepository.save(session);
+        return new ChatSessionSummaryDto(session.getId(), session.getTitle(), session.getCreatedAt());
+    }
+
+    @Transactional
+    public void deleteSession(String userEmail, UUID sessionId) {
+        chatSessionRepository.delete(findOwnedSession(userEmail, sessionId));
     }
 
 

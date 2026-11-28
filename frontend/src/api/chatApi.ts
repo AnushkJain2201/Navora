@@ -39,3 +39,20 @@ export async function getChatSessions(token: string): Promise<ChatSessionSummary
 export async function getSessionMessages(sessionId: string, token: string): Promise<ChatMessage[]> {
   return (await request(`/api/chat/sessions/${sessionId}/messages`, {}, token)).json()
 }
+
+export async function renameSession(sessionId: string, title: string, token: string): Promise<ChatSessionSummary> {
+  const response = await request(
+    `/api/chat/sessions/${sessionId}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
+    },
+    token
+  )
+  return response.json()
+}
+
+export async function deleteSession(sessionId: string, token: string): Promise<void> {
+  await request(`/api/chat/sessions/${sessionId}`, { method: "DELETE" }, token)
+}
