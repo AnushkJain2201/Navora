@@ -9,6 +9,10 @@ from app.graph import trip_graph
 from fastapi import FastAPI
 from app.models import TripRequest, TripResponse
 from app.llm_client import get_trip_response
+import json
+import logging
+from fastapi.responses import StreamingResponse
+from app.nodes import stream_answer
 
 app = FastAPI(title="Navora AI Service")
 
@@ -45,3 +49,24 @@ def generate_trip(request: TripRequest):
 @app.post("/identify", response_model=IdentifiedLandmark)
 def identify(request: ScanIdentifyRequest):
     return identify_landmark(request)
+
+logger = logging.getLogger("uvicorn.error")
+
+def _sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+@app.post("/ask/stream")
+def ask_stream(request: AskRequest):
+    def event_stream():
+        try:
+            for event_type, data in stream_answer(request):
+                yield _sse(event_type, data)
+        except Exception:
+            logger.exception("Streaming answer failed")
+            yield _sse("error", {"message": "The assistant could not finish its answer."})
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

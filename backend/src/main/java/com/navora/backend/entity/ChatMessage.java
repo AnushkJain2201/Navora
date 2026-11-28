@@ -26,6 +26,10 @@ public class ChatMessage {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    @Column(columnDefinition = "TEXT")
+    private String sources;
+
+
     protected ChatMessage() {}
 
     public ChatMessage(ChatSession session, String role, String content) {
@@ -73,4 +77,8 @@ public class ChatMessage {
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
     }
+
+    public String getSources() { return sources; }
+
+    public void setSources(String sources) { this.sources = sources; }
 }

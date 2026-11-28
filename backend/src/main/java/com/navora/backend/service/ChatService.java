@@ -1,5 +1,8 @@
 package com.navora.backend.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.navora.backend.dto.*;
 import com.navora.backend.entity.ChatMessage;
 import com.navora.backend.entity.ChatSession;
@@ -19,17 +22,20 @@ import java.util.UUID;
 public class ChatService {
     private static final int MAX_HISTORY_MESSAGES = 6;
     private static final int TITLE_MAX_LENGTH = 60;
+    private static final int MAX_QUESTION_LENGTH = 2000;
 
     private final ChatSessionRepository chatSessionRepository;
     private final ChatMessageRepository chatMessageRepository;
     private final UserRepository userRepository;
     private final RagAiServiceClient ragAiServiceClient;
+    private final ObjectMapper objectMapper;
 
-    public ChatService(ChatSessionRepository chatSessionRepository, ChatMessageRepository chatMessageRepository, UserRepository userRepository, RagAiServiceClient ragAiServiceClient) {
+    public ChatService(ChatSessionRepository chatSessionRepository, ChatMessageRepository chatMessageRepository, UserRepository userRepository, RagAiServiceClient ragAiServiceClient, ObjectMapper objectMapper) {
         this.chatSessionRepository = chatSessionRepository;
         this.chatMessageRepository = chatMessageRepository;
         this.userRepository = userRepository;
         this.ragAiServiceClient = ragAiServiceClient;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -40,13 +46,15 @@ public class ChatService {
         ChatSession session = resolveSession(user, requestDto.sessionId());
         boolean isFirstMessage = session.getMessages().isEmpty();
 
-        chatMessageRepository.save(new ChatMessage(session, "user", requestDto.question()));
-
         List<AiChatMessageDto> history = buildHistoryForAi(session);
+
+        chatMessageRepository.save(new ChatMessage(session, "user", requestDto.question()));
 
         AiAskResponseDto aiAskResponseDto = ragAiServiceClient.ask(new AiAskRequestDto(requestDto.question(), history));
 
-        chatMessageRepository.save(new ChatMessage(session, "assistant", aiAskResponseDto.answer()));
+        ChatMessage assistant = new ChatMessage(session, "assistant", aiAskResponseDto.answer());
+        assistant.setSources(writeSources(aiAskResponseDto.sources()));
+        chatMessageRepository.save(assistant);
 
         if(isFirstMessage) {
             session.setTitle(generateTitle(requestDto.question()));
@@ -111,7 +119,7 @@ public class ChatService {
         }
 
         return chatMessageRepository.findBySessionOrderByCreatedAtAsc(session).stream()
-                .map(m -> new ChatMessageDto(m.getId(), m.getRole(), m.getContent(), m.getCreatedAt()))
+                .map(m -> new ChatMessageDto(m.getId(), m.getRole(), m.getContent(), m.getCreatedAt(), readSources(m.getSources())))
                 .toList();
     }
 
@@ -146,6 +154,70 @@ public class ChatService {
     @Transactional
     public void deleteSession(String userEmail, UUID sessionId) {
         chatSessionRepository.delete(findOwnedSession(userEmail, sessionId));
+    }
+
+    @Transactional
+    public PreparedChat prepareStream(String userEmail, AskRequestDto requestDto) {
+        String question = requestDto.question() == null ? "" : requestDto.question().trim();
+        if (question.isEmpty()) {
+            throw new IllegalArgumentException("Please type a question first.");
+        }
+        if (question.length() > MAX_QUESTION_LENGTH) {
+            throw new IllegalArgumentException("Please keep your question under " + MAX_QUESTION_LENGTH + " characters.");
+        }
+
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found."));
+
+        boolean newSession = requestDto.sessionId() == null;
+        ChatSession session = resolveSession(user, requestDto.sessionId());
+        boolean firstMessage = session.getMessages().isEmpty();
+
+        List<AiChatMessageDto> history = buildHistoryForAi(session);   // before saving this question
+        ChatMessage saved = chatMessageRepository.save(new ChatMessage(session, "user", question));
+
+        return new PreparedChat(session.getId(), saved.getId(), newSession, firstMessage, question, history);
+    }
+
+    @Transactional
+    public void completeStream(PreparedChat prepared, String answer, List<String> sources) {
+        ChatSession session = chatSessionRepository.findById(prepared.sessionId())
+                .orElseThrow(() -> new IllegalStateException("Chat session disappeared during streaming."));
+
+        ChatMessage assistant = new ChatMessage(session, "assistant", answer);
+        assistant.setSources(writeSources(sources));
+        chatMessageRepository.save(assistant);
+
+        if (prepared.firstMessage()) {
+            session.setTitle(generateTitle(prepared.question()));
+            chatSessionRepository.save(session);
+        }
+    }
+
+    @Transactional
+    public void abortStream(PreparedChat prepared) {
+        if (prepared.newSession()) {
+            chatSessionRepository.deleteById(prepared.sessionId());   // the new session only held this question
+        } else {
+            chatMessageRepository.deleteById(prepared.userMessageId());
+        }
+    }
+
+    private String writeSources(List<String> sources) {
+        try {
+            return objectMapper.writeValueAsString(sources == null ? List.of() : sources);
+        } catch (JsonProcessingException e) {
+            return "[]";
+        }
+    }
+
+    private List<String> readSources(String json) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<String>>() {});
+        } catch (JsonProcessingException e) {
+            return List.of();
+        }
     }
 
 

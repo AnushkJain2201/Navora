@@ -1,9 +1,9 @@
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
-export function MarkdownMessage({ content }: { content: string }) {
+export function MarkdownMessage({ content, streaming = false }: { content: string; streaming?: boolean }) {
   return (
-    <div className="prose prose-sm max-w-none break-words prose-headings:my-2 prose-p:my-2 prose-ul:my-2 prose-ol:my-2">
+    <div className={`prose prose-sm max-w-none wrap-break-word prose-headings:my-2 prose-p:my-2 prose-ul:my-2 prose-ol:my-2 ${streaming ? "[&>:last-child]:after:ml-0.5 [&>:last-child]:after:animate-pulse [&>:last-child]:after:content-['▍']" : ""}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
