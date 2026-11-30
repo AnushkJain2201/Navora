@@ -20,7 +20,6 @@ import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/scans")
-@CrossOrigin(origins = "http://localhost:5173")
 @SecurityRequirement(name = "bearerAuth")
 public class ScanController {
 

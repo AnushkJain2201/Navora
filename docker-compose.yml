@@ -50,6 +50,7 @@ services:
       MINIO_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
       MINIO_SECRET_KEY: ${RUSTFS_SECRET_KEY}
       MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME}
+      SWAGGER_ENABLED: "false"
     depends_on:
       postgres:
         condition: service_healthy

@@ -63,6 +63,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (ex instanceof ResponseStatusException rse && rse.getReason() != null) {
             return rse.getReason();
         }
+        if (status.value() == 413) return "That file is too large. Please use a photo under 10 MB.";
         if (status.value() == 404) return "We couldn't find what you were looking for.";
         if (status.is4xxClientError()) return "That request wasn't valid. Please check it and try again.";
         return "Something went wrong on our side. Please try again.";

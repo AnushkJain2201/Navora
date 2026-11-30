@@ -2,6 +2,7 @@ package com.navora.backend.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 @Entity
@@ -35,7 +36,7 @@ public class Scan {
     private String generatedContext;
 
     @Column(name = "scanned_at", nullable = false, updatable = false)
-    private LocalDateTime scannedAt = LocalDateTime.now();
+    private LocalDateTime scannedAt = LocalDateTime.now(ZoneOffset.UTC);
 
     protected Scan() {}
 
