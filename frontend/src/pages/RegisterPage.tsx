@@ -23,7 +23,7 @@ export default function RegisterPage() {
 
         try {
             await register({ name, email, password })
-            navigate("/")
+            navigate("/plan")
         } catch (err) {
             toast.error(errorMessage(err, "Registration failed"))
         } finally {

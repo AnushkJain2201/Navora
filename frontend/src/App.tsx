@@ -3,7 +3,8 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import PublicOnlyRoute from "./components/PublicOnlyRoute";
 import { ProtectedRoute } from "./components/ProtectedRoute";
-import HomePage from "./pages/HomePage";
+import LandingPage from "./pages/LandingPage";
+import PlannerPage from "./pages/PlannerPage";
 import ScanPage from "./pages/ScanPage";
 import ChatPage from "./pages/ChatPage";
 import ScanHistoryPage from "./pages/ScanHistoryPage";
@@ -32,11 +33,12 @@ function App() {
             </PublicOnlyRoute>
           }
         />
+        <Route path="/" element={<LandingPage />} />
         <Route
-          path="/"
+          path="/plan"
           element={
             <ProtectedRoute>
-              <HomePage />
+              <PlannerPage />
             </ProtectedRoute>
           }
         />

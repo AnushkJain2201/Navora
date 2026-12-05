@@ -24,9 +24,29 @@ function isTokenExpired(token: string): boolean {
     }
 }
 
+function readStoredSession(): { token: string | null; user: AuthState["user"]; expired: boolean } {
+    try {
+        const savedToken = localStorage.getItem(TOKEN_KEY)
+        const savedUser = localStorage.getItem(USER_KEY)
+        if (savedToken && savedUser) {
+            if (!isTokenExpired(savedToken)) {
+                return { token: savedToken, user: JSON.parse(savedUser), expired: false }
+            }
+            localStorage.removeItem(TOKEN_KEY)
+            localStorage.removeItem(USER_KEY)
+            return { token: null, user: null, expired: true }
+        }
+    } catch {
+        localStorage.removeItem(TOKEN_KEY)
+        localStorage.removeItem(USER_KEY)
+    }
+    return { token: null, user: null, expired: false }
+}
+
 export const AuthProvider = ({children}: {children: ReactNode}) => {
-    const [token, setToken] = useState<string | null>(null);
-    const [user, setUser] = useState<AuthState["user"]>(null)
+    const [initial] = useState(readStoredSession)
+    const [token, setToken] = useState<string | null>(initial.token)
+    const [user, setUser] = useState<AuthState["user"]>(initial.user)
 
     const logout = useCallback(() => {
         setToken(null);
@@ -36,24 +56,10 @@ export const AuthProvider = ({children}: {children: ReactNode}) => {
     }, [])
 
     useEffect(() => {
-        const savedToken = localStorage.getItem(TOKEN_KEY);
-        const savedUser = localStorage.getItem(USER_KEY);
-
-        if (savedToken && savedUser) {
-            if (isTokenExpired(savedToken)) {
-                localStorage.removeItem(TOKEN_KEY)
-                localStorage.removeItem(USER_KEY)
-                toast.info("Your session expired. Please log in again.", { id: "session-expired" })
-                return
-            }
-            try {
-                setToken(savedToken);
-                setUser(JSON.parse(savedUser));
-            } catch {
-                logout()
-            }
+        if (initial.expired) {
+            toast.info("Your session expired. Please log in again.", { id: "session-expired" })
         }
-    }, [logout])
+    }, [initial.expired])
 
     useEffect(() => {
         setUnauthorizedHandler(() => {

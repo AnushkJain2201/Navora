@@ -5,7 +5,7 @@ import { TripMap } from "../components/TripMap"
 import { Layout } from "../components/Layout"
 import type { TripPlanResponse } from "../api/tripApi"
 
-export default function HomePage() {
+export default function PlannerPage() {
 	const [lastTrip, setLastTrip] = useState<TripPlanResponse | null>(null)
 
 	return (

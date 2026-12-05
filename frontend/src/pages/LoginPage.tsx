@@ -24,7 +24,7 @@ export default function LoginPage() {
 
         try {
             await login({ email, password })
-            navigate("/")
+            navigate("/plan")
         } catch (err) {
             toast.error(errorMessage(err, "Login failed"))
         } finally {
