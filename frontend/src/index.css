@@ -134,3 +134,8 @@
     font-family: 'JetBrains Mono', monospace;
   }
 }
+
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+}

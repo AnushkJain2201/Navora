@@ -57,7 +57,8 @@ export function TripPlannerForm({ onTripPlanned }: TripPlannerFormProps) {
                         placeholder="e.g. 3 days in Egypt, budget 80k"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        rows={3}
+                        rows={2}
+                        className="min-h-0 resize-none py-2 sm:min-h-16"
                         required
                     />
                     {error && <p className="text-sm text-destructive">{error}</p>}
