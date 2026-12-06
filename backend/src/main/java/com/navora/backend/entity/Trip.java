@@ -5,6 +5,7 @@ import org.hibernate.annotations.UuidGenerator;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -31,7 +32,22 @@ public class Trip {
     private BigDecimal budget;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt = LocalDateTime.now(ZoneOffset.UTC);
+
+    @Column(nullable = false, length = 3)
+    private String currency = "INR";
+
+    @Column(nullable = false)
+    private Integer travelers = 1;
+
+    @Column(name = "estimated_total")
+    private BigDecimal estimatedTotal;
+
+    @Column(name = "within_budget")
+    private Boolean withinBudget;
+
+    @Column(name = "budget_note", columnDefinition = "TEXT")
+    private String budgetNote;
 
     @OneToMany(mappedBy = "trip", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("dayNumber ASC")
@@ -100,5 +116,45 @@ public class Trip {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public void setCurrency(String currency) {
+        this.currency = currency;
+    }
+
+    public Integer getTravelers() {
+        return travelers;
+    }
+
+    public void setTravelers(Integer travelers) {
+        this.travelers = travelers;
+    }
+
+    public BigDecimal getEstimatedTotal() {
+        return estimatedTotal;
+    }
+
+    public void setEstimatedTotal(BigDecimal estimatedTotal) {
+        this.estimatedTotal = estimatedTotal;
+    }
+
+    public Boolean getWithinBudget() {
+        return withinBudget;
+    }
+
+    public void setWithinBudget(Boolean withinBudget) {
+        this.withinBudget = withinBudget;
+    }
+
+    public String getBudgetNote() {
+        return budgetNote;
+    }
+
+    public void setBudgetNote(String budgetNote) {
+        this.budgetNote = budgetNote;
     }
 }

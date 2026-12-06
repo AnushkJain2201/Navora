@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.UuidGenerator;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 @Entity
 @Table(name = "chat_messages")
@@ -24,7 +25,11 @@ public class ChatMessage {
     private String content;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt = LocalDateTime.now(ZoneOffset.UTC);
+
+    @Column(columnDefinition = "TEXT")
+    private String sources;
+
 
     protected ChatMessage() {}
 
@@ -73,4 +78,8 @@ public class ChatMessage {
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
     }
+
+    public String getSources() { return sources; }
+
+    public void setSources(String sources) { this.sources = sources; }
 }

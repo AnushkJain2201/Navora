@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { toast } from "sonner"
+import { errorMessage } from "../api/http"
 
 export default function RegisterPage() {
     const [name, setName] = useState("")
     const [email, setEmail] = useState("")
     const [password, setPassword] = useState("")
-    const [error, setError] = useState("")
     const [loading, setLoading] = useState(false)
 
     const { register } = useAuth()
@@ -18,14 +19,13 @@ export default function RegisterPage() {
 
     async function handleSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault()
-        setError("")
         setLoading(true)
 
         try {
             await register({ name, email, password })
-            navigate("/")
+            navigate("/plan")
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Registration failed")
+            toast.error(errorMessage(err, "Registration failed"))
         } finally {
             setLoading(false)
         }
@@ -70,7 +70,6 @@ export default function RegisterPage() {
                                 required
                             />
                         </div>
-                        {error && <p className="text-sm text-destructive">{error}</p>}
                         <Button type="submit" className="w-full" disabled={loading}>
                             {loading ? "Creating account..." : "Register"}
                         </Button>

@@ -9,9 +9,10 @@ def get_connection():
     return psycopg2.connect(
         host=os.getenv("DB_HOST"),
         port=os.getenv("DB_PORT"),
+        dbname=os.getenv("DB_NAME"),
         user=os.getenv("DB_USER"),
         password=os.getenv("DB_PASSWORD"),
-        dbname=os.getenv("DB_NAME"),
+        connect_timeout=5,
     )
 
 def retrieve_relevant_landmarks(query: str, top_k: int = 5) -> list[dict]:

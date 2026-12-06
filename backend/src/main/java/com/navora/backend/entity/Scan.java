@@ -2,6 +2,7 @@ package com.navora.backend.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 @Entity
@@ -19,8 +20,8 @@ public class Scan {
     @Column(name = "landmark_id")
     private UUID landmarkId;
 
-    @Column(name = "image_url")
-    private String imageUrl;
+    @Column(name = "image_key")
+    private String imageKey;
 
     @Column(nullable = false)
     private boolean matched;
@@ -35,14 +36,14 @@ public class Scan {
     private String generatedContext;
 
     @Column(name = "scanned_at", nullable = false, updatable = false)
-    private LocalDateTime scannedAt = LocalDateTime.now();
+    private LocalDateTime scannedAt = LocalDateTime.now(ZoneOffset.UTC);
 
     protected Scan() {}
 
-    public Scan(User user, String imageUrl, UUID landmarkId, boolean matched,
+    public Scan(User user, String imageKey, UUID landmarkId, boolean matched,
                 String landmarkName, String specificFeature, String generatedContext) {
         this.user = user;
-        this.imageUrl = imageUrl;
+        this.imageKey = imageKey;
         this.landmarkId = landmarkId;
         this.matched = matched;
         this.landmarkName = landmarkName;
@@ -74,12 +75,12 @@ public class Scan {
         this.landmarkId = landmarkId;
     }
 
-    public String getImageUrl() {
-        return imageUrl;
+    public String getImageKey() {
+        return imageKey;
     }
 
-    public void setImageUrl(String imageUrl) {
-        this.imageUrl = imageUrl;
+    public void setImageKey(String imageKey) {
+        this.imageKey = imageKey;
     }
 
     public boolean isMatched() {

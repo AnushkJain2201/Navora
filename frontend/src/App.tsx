@@ -3,13 +3,20 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import PublicOnlyRoute from "./components/PublicOnlyRoute";
 import { ProtectedRoute } from "./components/ProtectedRoute";
-import HomePage from "./pages/HomePage";
+import LandingPage from "./pages/LandingPage";
+import PlannerPage from "./pages/PlannerPage";
 import ScanPage from "./pages/ScanPage";
 import ChatPage from "./pages/ChatPage";
+import ScanHistoryPage from "./pages/ScanHistoryPage";
+import { Toaster } from "sonner";
+import TripsPage from "./pages/TripsPage";
+import TripDetailPage from "./pages/TripDetailPage";
+import NotFoundPage from "./pages/NotFoundPage";
 
 function App() {
   return (
     <BrowserRouter>
+      <Toaster richColors closeButton position="top-center" />
       <Routes>
         <Route
           path="/login"
@@ -27,11 +34,12 @@ function App() {
             </PublicOnlyRoute>
           }
         />
+        <Route path="/" element={<LandingPage />} />
         <Route
-          path="/"
+          path="/plan"
           element={
             <ProtectedRoute>
-              <HomePage />
+              <PlannerPage />
             </ProtectedRoute>
           }
         />
@@ -51,6 +59,31 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/history"
+          element={
+            <ProtectedRoute>
+              <ScanHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/trips"
+          element={
+            <ProtectedRoute>
+              <TripsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/trips/:tripId"
+          element={
+            <ProtectedRoute>
+              <TripDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );

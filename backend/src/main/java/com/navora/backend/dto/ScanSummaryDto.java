@@ -5,7 +5,6 @@ import java.util.UUID;
 
 public record ScanSummaryDto(
         UUID id,
-        String imageUrl,
         boolean matched,
         String landmarkName,
         String specificFeature,

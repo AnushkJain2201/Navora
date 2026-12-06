@@ -1,3 +1,5 @@
+import { Logo } from "./Logo"
+
 export function Footer() {
   const year = new Date().getFullYear()
 
@@ -6,7 +8,7 @@ export function Footer() {
       <div className="mx-auto w-full max-w-6xl px-8 py-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="font-display text-lg font-semibold">Navora</p>
+            <p className="font-display text-lg font-semibold"><Logo /></p>
             <p className="mt-1 max-w-xs text-sm text-muted-foreground">
               A route through history, planned by you.
             </p>

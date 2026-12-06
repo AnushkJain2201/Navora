@@ -56,6 +56,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             }
         } catch (Exception e) {
             // Invalid/expired token — leave unauthenticated, let Spring Security reject downstream
+            logger.debug("JWT rejected: " + e.getMessage());
         }
 
         filterChain.doFilter(request, response);

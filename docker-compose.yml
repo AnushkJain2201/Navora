@@ -13,21 +13,16 @@ services:
       timeout: 5s
       retries: 10
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+  rustfs:
+    image: rustfs/rustfs@sha256:1803faef57627e2d9c2e7d89d655d712ddded5389040054987163043fecb6a3c
+    command: ["/data"]
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
     volumes:
-      - minio-data:/data
+      - rustfs-data:/data
     ports:
       - "9001:9001"
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
 
   ai-service:
     build: ./ai-service
@@ -51,16 +46,16 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS}
       AI_SERVICE_URL: http://ai-service:8000
-      MINIO_ENDPOINT: http://minio:9000
-      MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL}
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_ENDPOINT: http://rustfs:9000
+      MINIO_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${RUSTFS_SECRET_KEY}
       MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME}
+      SWAGGER_ENABLED: "false"
     depends_on:
       postgres:
         condition: service_healthy
-      minio:
-        condition: service_healthy
+      rustfs:
+        condition: service_started
       ai-service:
         condition: service_started
     healthcheck:
@@ -94,4 +89,4 @@ services:
 
 volumes:
   postgres-data:
-  minio-data:
+  rustfs-data:

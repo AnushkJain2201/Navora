@@ -10,5 +10,6 @@ public record TripPlanResultDto(
         Integer durationDays,
         BigDecimal budget,
         List<ItineraryDayDto> itineraryDays,
-        String clarificationMessage
+        String clarificationMessage,
+        BudgetSummaryDto budgetSummary
 ) {}

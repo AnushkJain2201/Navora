@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { toast } from "sonner"
+import { errorMessage } from "../api/http"
 
 export default function LoginPage() {
     const [email, setEmail] = useState("")
     const [password, setPassword] = useState("")
-    const [error, setError] = useState("")
+    // const [error, setError] = useState("")
     const [loading, setLoading] = useState(false)
 
     const { login } = useAuth()
@@ -17,14 +19,14 @@ export default function LoginPage() {
 
     async function handleSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault()
-        setError("")
+        // setError("")
         setLoading(true)
 
         try {
             await login({ email, password })
-            navigate("/")
+            navigate("/plan")
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Login failed")
+            toast.error(errorMessage(err, "Login failed"))
         } finally {
             setLoading(false)
         }
@@ -59,7 +61,7 @@ export default function LoginPage() {
                                 required
                             />
                         </div>
-                        {error && <p className="text-sm text-destructive">{error}</p>}
+                        {/* {error && <p className="text-sm text-destructive">{error}</p>} */}
                         <Button type="submit" className="w-full" disabled={loading}>
                             {loading ? "Logging in..." : "Log in"}
                         </Button>

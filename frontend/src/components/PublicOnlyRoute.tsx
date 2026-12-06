@@ -6,7 +6,7 @@ export default function PublicOnlyRoute({ children }: { children: ReactNode }) {
     const { isAuthenticated } = useAuth();
 
     if(isAuthenticated) {
-        return <Navigate to="/" replace />
+        return <Navigate to="/plan" replace />
     }
 
     return <>{children}</>;

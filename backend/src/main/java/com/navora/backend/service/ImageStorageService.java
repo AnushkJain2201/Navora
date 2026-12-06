@@ -1,9 +1,6 @@
 package com.navora.backend.service;
 
-import io.minio.BucketExistsArgs;
-import io.minio.MakeBucketArgs;
-import io.minio.MinioClient;
-import io.minio.PutObjectArgs;
+import io.minio.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -16,16 +13,14 @@ public class ImageStorageService {
     private final MinioClient minioClient;
     private final String bucketName;
 
-    private final String publicUrl;
+    public record StoredImage(byte[] data, String contentType) {}
 
     public ImageStorageService(
             @Value("${minio.endpoint}") String endpoint,
-            @Value("${minio.public-url}") String publicUrl,
             @Value("${minio.access-key}") String accessKey,
             @Value("${minio.secret-key}") String secretKey,
             @Value("${minio.bucket-name}") String bucketName
     ) {
-        this.publicUrl = publicUrl;
         this.bucketName = bucketName;
         this.minioClient = MinioClient.builder()
                 .endpoint(endpoint)
@@ -48,7 +43,7 @@ public class ImageStorageService {
 
         String objectName = UUID.randomUUID() + "-" + file.getOriginalFilename();
 
-        try(InputStream inputStream = file.getInputStream()) {
+        try (InputStream inputStream = file.getInputStream()) {
             minioClient.putObject(
                     PutObjectArgs.builder()
                             .bucket(bucketName)
@@ -59,6 +54,17 @@ public class ImageStorageService {
             );
         }
 
-        return String.format("%s/%s/%s", publicUrl, bucketName, objectName);
+        return objectName;
+    }
+
+    public StoredImage downloadImage(String objectName) throws Exception {
+        StatObjectResponse stat = minioClient.statObject(
+                StatObjectArgs.builder().bucket(bucketName).object(objectName).build()
+        );
+
+        try (InputStream in = minioClient.getObject(
+                GetObjectArgs.builder().bucket(bucketName).object(objectName).build())) {
+            return new StoredImage(in.readAllBytes(), stat.contentType());
+        }
     }
 }
