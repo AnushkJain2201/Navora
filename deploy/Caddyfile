@@ -1,0 +1,30 @@
+# Caddy is the front door of the production stack.
+# It gets and renews the HTTPS certificate for {$DOMAIN} by itself, then passes
+# every request to the frontend container (which serves the site and forwards /api to the backend).
+#
+# With DOMAIN=localhost, Caddy uses its own local certificate instead, which is handy
+# for testing the whole production stack on your own computer.
+
+{$DOMAIN} {
+	# Compress the site's files, but never the /api responses, so streamed chat answers are not held back
+	@static not path /api/*
+	encode @static zstd gzip
+
+	# Reject oversized uploads early (the scan photo limit is 10 MB)
+	request_body {
+		max_size 12MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), geolocation=(self), microphone=()"
+		-Server
+	}
+
+	reverse_proxy frontend:80 {
+		# Send bytes onward immediately instead of waiting, which keeps the chat streaming word by word
+		flush_interval -1
+	}
+}
