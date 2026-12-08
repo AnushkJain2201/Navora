@@ -70,12 +70,12 @@ interface Site {
 // Put matching photos in frontend/public/images/sites/. Until a file exists,
 // the card shows a branded placeholder, so the page always looks finished.
 const SITES: Site[] = [
-  { name: "Taj Mahal", place: "Agra, India", era: "17th century", image: "/images/sites/taj-mahal.jpg" },
-  { name: "Amber Fort", place: "Jaipur, India", era: "16th–17th century", image: "/images/sites/amber-fort.jpg" },
-  { name: "Qutub Minar", place: "Delhi, India", era: "13th century", image: "/images/sites/qutub-minar.jpg" },
-  { name: "Pyramids of Giza", place: "Giza, Egypt", era: "c. 2600 BCE", image: "/images/sites/giza-pyramids.jpg" },
-  { name: "Karnak Temple", place: "Luxor, Egypt", era: "from c. 2000 BCE", image: "/images/sites/karnak.jpg" },
-  { name: "Abu Simbel", place: "Aswan region, Egypt", era: "13th century BCE", image: "/images/sites/abu-simbel.jpg" },
+  { name: "Taj Mahal", place: "Agra, India", era: "17th century", image: "/landingpage/tajmahal.webp" },
+  { name: "Amber Fort", place: "Jaipur, India", era: "16th–17th century", image: "/landingpage/amberfort.avif" },
+  { name: "Qutub Minar", place: "Delhi, India", era: "13th century", image: "/landingpage/qutubminar.jpg" },
+  { name: "Pyramids of Giza", place: "Giza, Egypt", era: "c. 2600 BCE", image: "/landingpage/giza.webp" },
+  { name: "Karnak Temple", place: "Luxor, Egypt", era: "from c. 2000 BCE", image: "/landingpage/karnak.jpg" },
+  { name: "Abu Simbel", place: "Aswan region, Egypt", era: "13th century BCE", image: "/landingpage/abusimbel.webp" },
 ]
 
 function SiteCard({ site }: { site: Site }) {
