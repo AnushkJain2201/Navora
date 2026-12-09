@@ -1,0 +1,146 @@
+# Production stack for Navora.
+#
+# Run from the repository root or from this folder:
+#   docker compose -f deploy/docker-compose.prod.yml up -d
+#
+# It reads deploy/.env automatically (copy deploy/.env.prod.example to deploy/.env
+# and fill it in). Variables written as ${NAME:?message} stop the start-up with a
+# clear error if they are missing, so you never run with an empty password.
+
+name: navora-prod
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: ghcr.io/${GHCR_OWNER:?set GHCR_OWNER}/navora-postgres:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-navora}
+      POSTGRES_USER: ${POSTGRES_USER:-navora_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U ${POSTGRES_USER:-navora_user} -d ${POSTGRES_DB:-navora}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+
+  rustfs:
+    image: ${RUSTFS_IMAGE:?set RUSTFS_IMAGE}
+    restart: unless-stopped
+    command: ["/data"]
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?set RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?set RUSTFS_SECRET_KEY}
+    volumes:
+      - rustfs-data:/data
+    ports:
+      # Admin console, reachable only from the server itself (use an SSH tunnel to open it)
+      - "127.0.0.1:9001:9001"
+    logging: *default-logging
+
+  ai-service:
+    image: ghcr.io/${GHCR_OWNER}/navora-ai-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-navora}
+      DB_USER: ${POSTGRES_USER:-navora_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+
+  backend:
+    image: ghcr.io/${GHCR_OWNER}/navora-backend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-navora}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-navora_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      AI_SERVICE_URL: http://ai-service:8000
+      MINIO_ENDPOINT: http://rustfs:9000
+      MINIO_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-scan-images}
+      SWAGGER_ENABLED: "false"
+      CORS_ALLOWED_ORIGINS: https://${DOMAIN:?set DOMAIN}
+      # Keep the Java heap modest so Postgres, RustFS and the AI service fit on a small server
+      JAVA_TOOL_OPTIONS: "-Xmx512m"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+      ai-service:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+    logging: *default-logging
+
+  frontend:
+    image: ghcr.io/${GHCR_OWNER}/navora-frontend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data      # certificates live here, so they survive restarts
+      - caddy-config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+    logging: *default-logging
+
+  # One-shot job: loads the curated landmarks after the backend has created the tables.
+  # Safe to run again, because every insert is ON CONFLICT DO NOTHING.
+  seed-landmarks:
+    image: postgres:16-alpine
+    restart: "no"
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ../infra/postgres/seed-landmarks.sql:/seed-landmarks.sql:ro
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    command: ["psql", "-h", "postgres", "-U", "${POSTGRES_USER:-navora_user}", "-d", "${POSTGRES_DB:-navora}", "-v", "ON_ERROR_STOP=1", "-f", "/seed-landmarks.sql"]
+
+volumes:
+  postgres-data:
+  rustfs-data:
+  caddy-data:
+  caddy-config:
