@@ -3,10 +3,17 @@
 **An AI travel companion for historical landmarks in India and Egypt.**
 Point your camera at a monument to find out what it is, ask questions about its history, and plan a day-by-day trip with a cost estimate that respects your budget.
 
-> **Live demo:** `<LIVE_URL>` &nbsp;|&nbsp; **Demo video:** `<VIDEO_URL>`
+> **Live demo:** [Navora](https://navorahistory.in) &nbsp;|&nbsp; **Demo video:** [Click here](https://drive.google.com/file/d/1b1WnS7y6wDOLGj27RYCY6f7nb_STELjT/view?usp=sharing)
 
-<!-- Add 3 to 4 screenshots here: landing page, scan result, chat, trip plan. Example:
-![Scan a landmark](docs/images/scan.png) -->
+## Screenshots
+
+| Home | Chat | 
+|---|---|
+| ![Home](docs/images/landing-page.png) | ![Chat](docs/images/chat-streaming.png) 
+
+| Planned trip | Scanned landmark |
+|---|---|
+| ![Planned trip](docs/images/planned-trip.png) | ![Scanned landmark](docs/images/scan-result.png) 
 
 ## What it does
 
