@@ -1,7 +1,7 @@
 from os import name
 from typing import List, Dict
 from pydantic import Field
-from typing import Optional
+from typing import Optional, Literal
 from pydantic import BaseModel
 
 class TripRequest(BaseModel):
@@ -99,6 +99,16 @@ class IdentifiedLandmark(BaseModel):
     confidence_reason: str = Field(description="Brief explanation of the match")
     generated_context: Optional[str] = Field(
         default=None, description="small description about the feature and 2-3 specific, interesting facts about exactly what's visible in the photo — the specific feature if one is identified, not a general overview of the parent landmark"
+    )
+
+class PhotoLandmarkGuess(BaseModel):
+    landmark_name: Optional[str] = Field(
+        default=None,
+        description="Most commonly used English name of the landmark clearly visible in the photo. Null if no recognizable landmark is visible.",
+    )
+    country: Optional[str] = Field(default=None, description="Country where the landmark is located")
+    confidence: Literal["high", "medium", "low"] = Field(
+        description="How sure you are. Use low if unsure or if no recognizable landmark is visible."
     )
 
 # Models for RAG chatbot

@@ -10,10 +10,8 @@ import org.springframework.stereotype.Service;
 
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Base64;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class ScanService {
@@ -53,6 +51,10 @@ public class ScanService {
                 ? UUID.fromString(aiResult.landmarkId())
                 : null;
 
+        Set<String> nearbyIds = nearby.stream().map(l -> l.id().toString()).collect(Collectors.toSet());
+        boolean fromPhoto = aiResult.matched() && aiResult.landmarkId() != null
+                && !nearbyIds.contains(aiResult.landmarkId());
+
         Scan scan = new Scan(user, imageKey, matchedLandmarkId, aiResult.matched(),
                 aiResult.landmarkName(), aiResult.specificFeature(), aiResult.generatedContext());
         scanRepository.save(scan);
@@ -62,7 +64,8 @@ public class ScanService {
                 aiResult.matched(),
                 aiResult.landmarkName(),
                 aiResult.specificFeature(),
-                aiResult.generatedContext()
+                aiResult.generatedContext(),
+                fromPhoto ? "photo" : "location"
         );
     }
 

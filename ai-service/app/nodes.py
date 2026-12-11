@@ -1,4 +1,5 @@
 import os
+import logging
 from typing import Optional
 
 from dotenv import load_dotenv
@@ -19,6 +20,9 @@ from app.models import (
 )
 from app.retrieval import retrieve_relevant_landmarks
 from app.state import TripState
+from app.models import LandmarkCandidate, PhotoLandmarkGuess
+
+logger = logging.getLogger("uvicorn.error")
 
 
 # ---------------------------------------------------------------------------
@@ -271,17 +275,50 @@ vision_llm = init_chat_model(
 
 structured_vision_llm = vision_llm.with_structured_output(IdentifiedLandmark)
 
+# A second, deterministic model that only answers "what landmark is this?"
+guess_llm = init_chat_model(
+    "gpt-4o-mini",
+    model_provider="openai",
+    api_key=os.getenv("OPENAI_API_KEY"),
+    temperature=0,
+    timeout=30,
+    max_retries=1,
+).with_structured_output(PhotoLandmarkGuess)
 
-def identify_landmark(request: ScanIdentifyRequest) -> IdentifiedLandmark:
+
+def identify_landmark(request: ScanIdentifyRequest, source: str = "location") -> IdentifiedLandmark:
+    """Choose which candidate landmark the photo shows, and name the specific feature.
+
+    source="location": the candidates are landmarks near the user's GPS position.
+    source="photo":    the candidates were found by searching the database for what the photo
+                       appears to show, so "none of these" is an acceptable answer.
+    """
     candidates_text = "\n".join(
         f"ID: {c.id}\tName: {c.name}\tCategory: {c.category}\tDescription: {c.description}"
         for c in request.candidates
     )
 
+    if source == "photo":
+        intro = (
+            "You are helping a tourist identify exactly what they're looking at in a photo. "
+            "The photo was NOT taken near any known landmark, so the candidates below were found "
+            "by searching our database for what the photo appears to show. The photo may show one "
+            "of them, or none of them:\n\n"
+        )
+        no_match_rule = (
+            " If the photo does not clearly show one of these candidates, set matched to false "
+            "and do not force a match."
+        )
+    else:
+        intro = (
+            "You are helping a tourist identify exactly what they're looking at in a photo. "
+            "Based on GPS location, the photo was taken at or near one of these landmarks:\n\n"
+        )
+        no_match_rule = ""
+
     prompt_text = (
-        "You are helping a tourist identify exactly what they're looking at in a photo. "
-        "Based on GPS location, the photo was taken at or near one of these landmarks:\n\n"
-        f"{candidates_text}\n\n"
+        intro
+        + f"{candidates_text}\n\n"
         "Look closely at the photo. First, determine which candidate landmark complex it "
         "belongs to. Then, using your own knowledge of that landmark, identify the SPECIFIC "
         "feature visible in the photo — for example a particular gate, courtyard, hall, "
@@ -293,6 +330,7 @@ def identify_landmark(request: ScanIdentifyRequest) -> IdentifiedLandmark:
         "to notice about its design) — not a general overview of the parent landmark. If you "
         "genuinely cannot identify a specific feature and the photo just shows the landmark "
         "generally, say so and give general context instead."
+        + no_match_rule
     )
 
     message = HumanMessage(content=[
@@ -307,6 +345,87 @@ def identify_landmark(request: ScanIdentifyRequest) -> IdentifiedLandmark:
 
     result: IdentifiedLandmark = structured_vision_llm.invoke([message])
     return result
+
+
+def guess_landmark_from_photo(image_base64: str) -> PhotoLandmarkGuess:
+    """Name the landmark in the photo using only the picture (no GPS)."""
+    message = HumanMessage(content=[
+        {
+            "type": "text",
+            "text": (
+                "Look at this photo. If it clearly shows a famous landmark or monument, give its "
+                "most commonly used English name and its country. If you are not sure, or the photo "
+                "does not show a recognizable landmark (a person, a room, a random street), say your "
+                "confidence is low and leave the name empty. Never guess."
+            ),
+        },
+        {
+            "type": "image_url",
+            "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"},
+        },
+    ])
+    return guess_llm.invoke([message])
+
+
+def identify_with_fallback(request: ScanIdentifyRequest) -> IdentifiedLandmark:
+    """GPS first; if that does not give a match, identify from the photo alone."""
+    gps_result: Optional[IdentifiedLandmark] = None
+    recognised_only: Optional[IdentifiedLandmark] = None
+
+    # 1. Normal path: candidates near the user's location.
+    if request.candidates:
+        gps_result = identify_landmark(request)
+        if gps_result.matched:
+            return gps_result
+
+    # 2. Fallback: name the landmark from the picture, find it in the database, then confirm.
+    try:
+        guess = guess_landmark_from_photo(request.image_base64)
+        logger.info(
+            "Photo guess: %s (%s, confidence=%s)",
+            guess.landmark_name, guess.country, guess.confidence,
+        )
+        if guess.landmark_name and guess.confidence != "low":
+            # Remember what the model recognised, in case the database has no entry for it.
+            recognised_only = IdentifiedLandmark(
+                matched=False,
+                landmark_name=guess.landmark_name,
+                confidence_reason="Recognised from the photo, but not found in the landmark database.",
+            )
+            query = f"{guess.landmark_name}, {guess.country}" if guess.country else guess.landmark_name
+            retrieved = retrieve_relevant_landmarks(query, top_k=5)
+            logger.info("Photo fallback candidates: %s", [r["name"] for r in retrieved])
+            if retrieved:
+                photo_candidates = [
+                    LandmarkCandidate(
+                        id=r["id"],
+                        name=r["name"],
+                        category=r["category"],
+                        description=r["description"],
+                    )
+                    for r in retrieved
+                ]
+                photo_result = identify_landmark(
+                    ScanIdentifyRequest(image_base64=request.image_base64, candidates=photo_candidates),
+                    source="photo",
+                )
+                logger.info(
+                    "Photo fallback result: matched=%s name=%s",
+                    photo_result.matched, photo_result.landmark_name,
+                )
+                if photo_result.matched:
+                    return photo_result
+                recognised_only = recognised_only.model_copy(
+                    update={"generated_context": photo_result.generated_context}
+                )
+    except Exception:
+        # The fallback is a bonus: if it fails, behave exactly as before.
+        logger.exception("Photo-only identification failed")
+
+    return recognised_only or gps_result or IdentifiedLandmark(
+        matched=False,
+        confidence_reason="No recognizable landmark was found in the photo.",
+    )
 
 
 # ---------------------------------------------------------------------------

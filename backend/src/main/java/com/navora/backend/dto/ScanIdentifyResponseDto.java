@@ -7,6 +7,7 @@ public record ScanIdentifyResponseDto(
         boolean matched,
         String landmarkName,
         String specificFeature,
-        String generatedContext
+        String generatedContext,
+        String identifiedFrom
 ) {
 }
