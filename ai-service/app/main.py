@@ -1,7 +1,7 @@
 from app.nodes import answer_question
 from app.models import AskRequest
 from app.models import AskResponse
-from app.nodes import identify_landmark
+from app.nodes import identify_landmark, identify_with_fallback
 from app.models import ScanIdentifyRequest
 from app.models import IdentifiedLandmark
 from app.models import TripPlanResponse
@@ -48,7 +48,7 @@ def generate_trip(request: TripRequest):
 
 @app.post("/identify", response_model=IdentifiedLandmark)
 def identify(request: ScanIdentifyRequest):
-    return identify_landmark(request)
+    return identify_with_fallback(request)
 
 logger = logging.getLogger("uvicorn.error")
 

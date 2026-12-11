@@ -6,6 +6,7 @@ export interface ScanResult {
     landmarkName: string | null
     specificFeature: string | null 
     generatedContext: string | null
+    identifiedFrom: "location" | "photo"
 }
 
 export interface ScanSummary {
